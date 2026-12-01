@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kakooma" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,6 94,38 77,91 23,91 6,38' fill='%236366f1'/></svg>" />
+  <title>Kakooma Pentagon Party</title>
+  <style>
+    :root[data-theme="dark"] {
+      --bg: #0b1020; --panel: #151d33; --panel-2: #1e2946; --border: #2c3b63;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #6366f1; --accent-fg: #ffffff;
+    }
+    :root[data-theme="light"] {
+      --bg: #f1f5f9; --panel: #ffffff; --panel-2: #e2e8f0; --border: #cbd5e1;
+      --text: #0f172a; --muted: #64748b; --accent: #4f46e5; --accent-fg: #ffffff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100dvh;
+      display: flex; align-items: center; justify-content: center; padding: clamp(10px, 2vw, 24px);
+    }
+    button, input { font: inherit; color: inherit; border: none; background: none; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* Setup Card */
+    .setup-card {
+      width: min(94vw, 540px); background: var(--panel); border: 2px solid var(--border);
+      border-radius: 24px; padding: clamp(18px, 4vw, 28px); display: flex; flex-direction: column; gap: 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .seg-group { display: inline-flex; background: var(--panel-2); padding: 4px; border-radius: 12px; gap: 4px; }
+    .seg-btn { padding: 7px 12px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .seg-btn.active { background: var(--accent); color: var(--accent-fg); }
+    .name-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+    .name-box {
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+      background: var(--panel-2); border: 2px solid var(--border); border-radius: 14px;
+    }
+    .name-box input { width: 100%; font-weight: 700; font-size: 15px; outline: none; user-select: text; }
+    .primary-btn {
+      width: 100%; padding: 14px; border-radius: 16px; background: var(--accent); color: var(--accent-fg);
+      font-size: 16px; font-weight: 800; transition: transform 0.12s;
+    }
+    .primary-btn:active { transform: scale(0.98); }
+
+    /* Responsive Game Layout (Stacked on Portrait/Mobile, Side-by-Side on iPad Landscape/Desktop) */
+    .game-shell {
+      width: min(96vw, 1060px); display: grid; gap: 18px; align-items: center;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 860px) {
+      .game-shell { grid-template-columns: 340px 1fr; }
+    }
+    .hud-col { display: flex; flex-direction: column; gap: 12px; }
+    .tool-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    .pill-btn {
+      padding: 7px 11px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border);
+      font-size: 13px; font-weight: 700;
+    }
+    .players-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .p-card {
+      padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 2px solid var(--border);
+      transition: transform 0.18s, opacity 0.18s;
+    }
+    .p-card.active { transform: scale(1.03); }
+    .p-card.dim { opacity: 0.52; }
+    .turn-box {
+      border-radius: 16px; border: 2px solid var(--border); background: var(--panel); overflow: hidden;
+    }
+    .turn-inner { padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+    .speed-track { height: 6px; background: var(--panel-2); width: 100%; }
+    .speed-fill { height: 100%; width: 100%; transform-origin: left; }
+
+    /* Pentagon Arena */
+    .arena-wrap { display: flex; justify-content: center; align-items: center; }
+    .arena {
+      position: relative; width: min(92vw, 76dvh, 540px); aspect-ratio: 1 / 1;
+    }
+    .arena svg.bg-svg, .arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .arena canvas { z-index: 35; }
+    .pent-slot { position: absolute; transform: translate(-50%, -50%); width: 36%; height: 36%; }
+    .pent-slot.solved { width: 34%; height: 34%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .pent-num {
+      position: absolute; transform: translate(-50%, -50%); width: 31%; height: 31%;
+      clip-path: polygon(50% 2%, 98% 37%, 80% 96%, 20% 96%, 2% 37%);
+      padding-top: 7%; background: var(--panel-2); color: var(--text);
+      font-weight: 800; font-size: clamp(13px, 2.5vw, 18px); font-variant-numeric: tabular-nums;
+      display: flex; align-items: center; justify-content: center; transition: transform 0.1s, background 0.15s;
+    }
+    .pent-num:hover { filter: brightness(1.12); }
+    .pent-num:active { transform: translate(-50%, -50%) scale(0.88); }
+
+    .center-hub {
+      position: absolute; left: 50%; top: 53%; transform: translate(-50%, -50%);
+      width: 23%; height: 23%; z-index: 20; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; transition: transform 0.15s;
+    }
+    .center-hub:active { transform: translate(-50%, -50%) scale(0.92); }
+
+    @keyframes pop { 0% { transform: translate(-50%,-50%) scale(0.75); } 75% { transform: translate(-50%,-50%) scale(1.06); } 100% { transform: translate(-50%,-50%) scale(1); } }
+    @keyframes shake { 0%,100% { transform: translate(-50%,-50%); } 25% { transform: translate(calc(-50% - 6px),-50%); } 75% { transform: translate(calc(-50% + 6px),-50%); } }
+    @keyframes pulse { 0%,100% { transform: translate(-50%,-50%) scale(1); } 50% { transform: translate(-50%,-50%) scale(1.06); } }
+    @keyframes floatUp { 0% { opacity: 1; transform: translate(-50%,-50%) scale(0.9); } 100% { opacity: 0; transform: translate(-50%,-150%) scale(1.15); } }
+    .anim-pop { animation: pop 0.24s ease-out; }
+    .anim-shake { animation: shake 0.24s ease-in-out; }
+    .anim-pulse { animation: pulse 1.3s infinite ease-in-out; cursor: pointer; }
+    .float-badge {
+      position: absolute; z-index: 40; pointer-events: none; padding: 4px 10px; border-radius: 99px;
+      font-weight: 800; font-size: 13px; color: #fff; animation: floatUp 0.9s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SETUP SCREEN -->
+  <div id="setupView" class="setup-card">
+    <div class="row-between">
+      <div>
+        <h1 style="font-size:clamp(22px,4vw,28px);font-weight:900">⬠ Kakooma Pentagon</h1>
+        <p style="font-size:13px;color:var(--muted)">1–4 Players • Shared Pentagon Arena</p>
+      </div>
+      <button class="pill-btn" onclick="toggleTheme()" id="themeBtnSetup">☀️ Light</button>
+    </div>
+
+    <div class="row-between">
+      <span style="font-size:12px;font-weight:800;color:var(--muted)">PLAYERS</span>
+      <div class="seg-group" id="countGroup"></div>
+    </div>
+
+    <div class="name-grid" id="nameInputs"></div>
+
+    <div class="row-between">
+      <span style="font-size:12px;font-weight:800;color:var(--muted)">MATH MODE</span>
+      <div class="seg-group" id="modeGroup">
+        <button class="seg-btn active" onclick="setMode('add',this)">+ Add</button>
+        <button class="seg-btn" onclick="setMode('mul',this)">× Multiply</button>
+        <button class="seg-btn" onclick="setMode('mix',this)">⚡ Mix</button>
+      </div>
+    </div>
+
+    <div class="row-between">
+      <span style="font-size:12px;font-weight:800;color:var(--muted)">MATCH LENGTH</span>
+      <div class="seg-group" id="goalGroup">
+        <button class="seg-btn active" onclick="setGoal(3,this)">3 Rounds</button>
+        <button class="seg-btn" onclick="setGoal(5,this)">5 Rounds</button>
+        <button class="seg-btn" onclick="setGoal(0,this)">∞ Endless</button>
+      </div>
+    </div>
+
+    <button class="primary-btn" onclick="startGame()">Launch Pentagon Arena ▶</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="gameView" class="game-shell hidden">
+    <div class="hud-col">
+      <div class="tool-row">
+        <div style="display:flex;gap:6px">
+          <button class="pill-btn" onclick="openSetup()">👥 Setup</button>
+          <button class="pill-btn" id="rushBtn" onclick="toggleRush()">⏱️ Rush: Off</button>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span id="roundText" style="font-size:13px;font-weight:700;color:var(--muted)">R1/3</span>
+          <button class="pill-btn" id="soundBtn" onclick="toggleSound()">🔊</button>
+          <button class="pill-btn" id="themeBtnGame" onclick="toggleTheme()">☀️</button>
+          <button class="pill-btn" onclick="newBoard()">Skip</button>
+        </div>
+      </div>
+
+      <div class="players-grid" id="scoreboard"></div>
+
+      <div class="turn-box" id="turnBanner">
+        <div class="turn-inner">
+          <div id="turnText" style="font-weight:600;line-height:1.3"></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <span id="multBadge" style="font-weight:800;font-family:monospace">⚡3×</span>
+            <button id="nextBtn" class="pill-btn hidden" style="background:var(--accent);color:#fff;border:none" onclick="nextRound()">Next →</button>
+          </div>
+        </div>
+        <div class="speed-track"><div id="speedBar" class="speed-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="arena-wrap">
+      <div class="arena" id="arena">
+        <canvas id="fxCanvas" width="600" height="600"></canvas>
+        <svg class="bg-svg" viewBox="0 0 100 100">
+          <polygon id="outerRing" points="50,20.5 80.9,43 69.1,79.3 30.9,79.3 19.1,43"
+            fill="none" stroke="var(--border)" stroke-width="0.7" stroke-dasharray="2 2" />
+          <g id="spokes"></g>
+          <g id="lasers"></g>
+        </svg>
+        <div id="pentSlots"></div>
+        <button id="centerHub" class="center-hub" onclick="useZap()"></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PALETTE = [
+      { color: '#38bdf8', icon: '🚀', def: 'Player 1' },
+      { color: '#fb7185', icon: '⚡', def: 'Player 2' },
+      { color: '#34d399', icon: '💎', def: 'Player 3' },
+      { color: '#fbbf24', icon: '🍀', def: 'Player 4' }
+    ];
+    const OUTER = [
+      { x: 50.0, y: 20.5 }, { x: 80.9, y: 43.0 },
+      { x: 69.1, y: 79.3 }, { x: 30.9, y: 79.3 }, { x: 19.1, y: 43.0 }
+    ];
+    const INNER = [
+      { x: 50.0, y: 26.0 }, { x: 75.7, y: 44.7 },
+      { x: 65.9, y: 74.8 }, { x: 34.1, y: 74.8 }, { x: 24.3, y: 44.7 }
+    ];
+
+    // Precompute factor pairs once for O(1) lookup
+    const MUL_PAIRS = {};
+    for (let n = 6; n <= 144; n++) {
+      const arr = [];
+      for (let f = 2; f * f < n; f++) if (n % f === 0 && n / f <= 15) arr.push([f, n / f]);
+      if (arr.length) MUL_PAIRS[n] = arr;
+    }
+    const COMPOSITES = [6, 8, 10, 12, 14, 15, 16, 18, 20, 21, 24];
+    const MUL_BASES = [6, 8, 10, 12];
+
+    let playerCount = 2, setupMode = 'add', boardOp = 'add', roundGoal = 3;
+    let rushMode = false, soundOn = true, darkTheme = true;
+    let draftNames = JSON.parse(localStorage.getItem('kakooma_names') || '["Player 1","Player 2","Player 3","Player 4"]');
+    let players = [], turnIdx = 0, roundNum = 1, stage = 'mini';
+    let puzzles = [], finalSol = null, turnStart = 0, rafId = null, notice = '';
+    let audioCtx = null, particles = [];
+
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const randInt = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    function shuffle(a) {
+      const r = a.slice();
+      for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+      return r;
+    }
+
+    function beep(freq, dur, type = 'sine', delay = 0) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + delay;
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t + dur);
+      } catch (e) {}
+    }
+
+    /* ---------- O(1) CONSTRUCTIVE GENERATOR ---------- */
+    function isSafe(d, arr, op) {
+      if (arr.includes(d)) return false;
+      for (let i = 0; i < arr.length; i++) {
+        for (let j = i + 1; j < arr.length; j++) {
+          const x = arr[i], y = arr[j];
+          if (op === 'add' ? (d === x + y || d + x === y || d + y === x) : (d === x * y || d * x === y || d * y === x)) return false;
+        }
+      }
+      return true;
+    }
+
+    function build5(a, b, target, pool, op) {
+      const s = [a, b, target];
+      const v1 = pool.filter(d => isSafe(d, s, op));
+      if (!v1.length) return null;
+      s.push(pick(v1));
+      const v2 = pool.filter(d => isSafe(d, s, op));
+      if (!v2.length) return null;
+      s.push(pick(v2));
+      return shuffle(s);
+    }
+
+    function generateBoard() {
+      boardOp = setupMode === 'mix' ? (roundNum % 2 === 1 ? 'add' : 'mul') : setupMode;
+      const sym = boardOp === 'add' ? '+' : '×';
+      const addPool = Array.from({ length: 35 }, (_, i) => i + 1);
+      const mulPool = Array.from({ length: 28 }, (_, i) => i + 2);
+      const finalAdd = Array.from({ length: 24 }, (_, i) => i + 4);
+
+      for (let g = 0; g < 50; g++) {
+        let A, B, T, fNums;
+        if (boardOp === 'add') {
+          A = randInt(4, 14); B = randInt(4, 14); if (A === B) continue;
+          T = A + B; fNums = build5(A, B, T, finalAdd, 'add');
+        } else {
+          A = pick(MUL_BASES); B = pick(MUL_BASES); if (A === B) continue;
+          T = A * B; fNums = build5(A, B, T, COMPOSITES, 'mul');
+        }
+        if (!fNums) continue;
+
+        const built = [];
+        for (const target of fNums) {
+          let a, b;
+          if (boardOp === 'add') { a = randInt(1, Math.floor((target - 1) / 2)); b = target - a; }
+          else { if (!MUL_PAIRS[target]) break; [a, b] = pick(MUL_PAIRS[target]); }
+          const nums = build5(a, b, target, boardOp === 'add' ? addPool : mulPool, boardOp);
+          if (!nums) break;
+          built.push({ nums, target, eq: `${a} ${sym} ${b}`, solved: false, solvedBy: -1, zapped: new Set() });
+        }
+        if (built.length === 5) {
+          puzzles = built;
+          finalSol = { target: T, a: A, b: B, idx: fNums.indexOf(T), idxA: fNums.indexOf(A), idxB: fNums.indexOf(B) };
+          return;
+        }
+      }
+    }
+
+    /* ---------- SETUP ---------- */
+    function renderSetup() {
+      const cg = document.getElementById('countGroup');
+      cg.innerHTML = '';
+      for (let c = 1; c <= 4; c++) {
+        const b = document.createElement('button');
+        b.className = 'seg-btn' + (c === playerCount ? ' active' : '');
+        b.textContent = `${c}P`;
+        b.onclick = () => { saveNames(); playerCount = c; renderSetup(); };
+        cg.appendChild(b);
+      }
+      const ni = document.getElementById('nameInputs');
+      ni.innerHTML = '';
+      for (let i = 0; i < playerCount; i++) {
+        const p = PALETTE[i];
+        const box = document.createElement('div');
+        box.className = 'name-box';
+        box.style.borderColor = p.color;
+        box.innerHTML = `<span style="font-size:20px">${p.icon}</span>
+          <input id="inp-${i}" maxlength="14" value="${esc(draftNames[i])}" placeholder="${p.def}" />`;
+        ni.appendChild(box);
+      }
+    }
+
+    function saveNames() {
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById(`inp-${i}`);
+        if (el) draftNames[i] = el.value.trim() || PALETTE[i].def;
+      }
+      try { localStorage.setItem('kakooma_names', JSON.stringify(draftNames)); } catch (e) {}
+    }
+
+    function setMode(m, btn) {
+      setupMode = m;
+      document.querySelectorAll('#modeGroup .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function setGoal(g, btn) {
+      roundGoal = g;
+      document.querySelectorAll('#goalGroup .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function startGame() {
+      saveNames();
+      players = Array.from({ length: playerCount }, (_, i) => ({
+        name: draftNames[i] || PALETTE[i].def, icon: PALETTE[i].icon, color: PALETTE[i].color,
+        score: 0, streak: 0, crowns: 0, zaps: 1
+      }));
+      turnIdx = 0; roundNum = 1;
+      document.getElementById('setupView').classList.add('hidden');
+      document.getElementById('gameView').classList.remove('hidden');
+      newBoard();
+    }
+
+    function openSetup() {
+      cancelAnimationFrame(rafId);
+      document.getElementById('gameView').classList.add('hidden');
+      document.getElementById('setupView').classList.remove('hidden');
+      renderSetup();
+    }
+
+    /* ---------- EFFECTS & ANIMATION LOOP ---------- */
+    function popBadge(xPct, yPct, text, bg) {
+      const el = document.createElement('div');
+      el.className = 'float-badge';
+      el.style.left = xPct + '%'; el.style.top = yPct + '%'; el.style.background = bg;
+      el.textContent = text;
+      document.getElementById('arena').appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    function confettiBurst(cx, cy) {
+      for (let i = 0; i < 65; i++) {
+        const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 6;
+        particles.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, life: 1, c: pick(PALETTE).color });
+      }
+    }
+
+    function loop() {
+      const ctx = document.getElementById('fxCanvas').getContext('2d');
+      ctx.clearRect(0, 0, 600, 600);
+      if (particles.length) {
+        particles = particles.filter(p => p.life > 0.03);
+        for (const p of particles) {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.16; p.life *= 0.95;
+          ctx.globalAlpha = p.life; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 8, 8);
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (stage !== 'won' && stage !== 'champ') {
+        const s = (performance.now() - turnStart) / 1000;
+        const limit = rushMode ? 12 : 9;
+        document.getElementById('speedBar').style.transform = `scaleX(${Math.max(0, 1 - s / limit)})`;
+        document.getElementById('multBadge').textContent = rushMode ? `${Math.max(0, 12 - s).toFixed(1)}s` : (s < 3 ? '⚡3×' : s < 6 ? '🔥2×' : '1×');
+        if (rushMode && s >= 12) {
+          const who = players[turnIdx].name;
+          players[turnIdx].streak = 0;
+          beep(170, 0.24, 'triangle');
+          advanceTurn(`${who} timed out!`);
+          renderHud();
+          return;
+        }
+      }
+      if (stage === 'mini' || stage === 'final' || particles.length) rafId = requestAnimationFrame(loop);
+    }
+
+    function resetClock() {
+      turnStart = performance.now();
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function advanceTurn(msg = '') {
+      notice = msg;
+      if (players.length > 1) turnIdx = (turnIdx + 1) % players.length;
+      resetClock();
+    }
+
+    /* ---------- SELECTIVE RENDERING ---------- */
+    const pentSvg = (stroke, fill, w = 4) => `<svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+      <polygon points="50,7 93.8,38.8 77,90.2 23,90.2 6.2,38.8" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round"/></svg>`;
+
+    function renderHud() {
+      document.getElementById('roundText').textContent = roundGoal ? `R${roundNum}/${roundGoal}` : `R${roundNum}`;
+      const cur = players[turnIdx];
+      const top = Math.max(...players.map(p => p.score));
+
+      const sb = document.getElementById('scoreboard');
+      sb.style.gridTemplateColumns = players.length === 1 ? '1fr' : 'repeat(2, 1fr)';
+      sb.innerHTML = players.map((p, i) => {
+        const act = (stage === 'mini' || stage === 'final') && i === turnIdx;
+        const cls = 'p-card' + (act ? ' active' : (players.length > 1 && stage !== 'won' && stage !== 'champ' ? ' dim' : ''));
+        return `<div class="${cls}" style="border-color:${act ? p.color : 'var(--border)'};background:${act ? p.color + '26' : 'var(--panel)'}">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800">
+            <span>${p.icon} ${esc(p.name)}${top > 0 && p.score === top ? ' 🏆' : ''}</span>
+            ${act && players.length > 1 ? `<span style="background:${p.color};color:#0b1020;padding:1px 6px;border-radius:6px;font-size:11px">TURN</span>` : ''}
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:4px;font-family:monospace;font-size:16px;font-weight:900">
+            <span>${p.score}</span>
+            <span style="font-size:13px">${p.streak > 1 ? '🔥' + p.streak : ''}${p.crowns ? ' 👑' + p.crowns : ''}</span>
+          </div>
+        </div>`;
+      }).join('');
+
+      const banner = document.getElementById('turnBanner');
+      const turnText = document.getElementById('turnText');
+      const nextBtn = document.getElementById('nextBtn');
+      const mult = document.getElementById('multBadge');
+      const word = boardOp === 'add' ? 'SUM' : 'PRODUCT';
+
+      if (stage === 'mini' || stage === 'final') {
+        nextBtn.classList.add('hidden'); mult.classList.remove('hidden');
+        banner.style.borderColor = cur.color;
+        document.getElementById('speedBar').style.background = cur.color;
+        document.getElementById('outerRing').setAttribute('stroke', cur.color);
+        const pre = notice ? `<span style="opacity:0.75">${esc(notice)} • </span>` : '';
+        turnText.innerHTML = stage === 'mini'
+          ? `${pre}<b>${cur.icon} ${esc(cur.name)}</b>: Tap the <b>${word}</b> of 2 numbers!`
+          : `${pre}👑 <b>${cur.icon} ${esc(cur.name)} — CROWN PENTAGON!</b> Tap ${word} (2×)!`;
+      } else {
+        nextBtn.classList.remove('hidden'); mult.classList.add('hidden');
+        document.getElementById('speedBar').style.transform = 'scaleX(1)';
+        const leader = players.reduce((a, b) => b.score > a.score ? b : a, players[0]);
+        banner.style.borderColor = leader.color;
+        const sym = boardOp === 'add' ? '+' : '×';
+        const isMatchEnd = roundGoal > 0 && roundNum >= roundGoal;
+        nextBtn.textContent = isMatchEnd ? 'New Match 🏆' : 'Next →';
+        turnText.innerHTML = isMatchEnd
+          ? `🏆 <b>CHAMPION: ${leader.icon} ${esc(leader.name)} (${leader.score} pts)!</b>`
+          : `🎉 <b>${finalSol.a} ${sym} ${finalSol.b} = ${finalSol.target}</b>! Leader: ${leader.icon} ${esc(leader.name)}`;
+      }
+
+      // Center Pentagon Hub
+      const hub = document.getElementById('centerHub');
+      const canZap = stage === 'mini' && cur.zaps > 0 && puzzles.some(p => !p.solved && p.zapped.size === 0);
+      const sym = boardOp === 'add' ? '+' : '×';
+      hub.innerHTML = `${pentSvg(cur.color, cur.color + '2e', 5)}
+        <span style="position:relative;font-size:clamp(20px,3.5vw,28px);font-weight:900;margin-top:4px">${stage === 'final' ? '👑' : (stage === 'won' ? '🏆' : sym)}</span>
+        <span style="position:relative;font-size:12px;font-weight:800">${canZap ? '⚡Zap' : (stage === 'final' ? '2× PTS' : cur.icon)}</span>`;
+
+      document.getElementById('spokes').innerHTML = puzzles.map((p, i) =>
+        `<line x1="50" y1="53" x2="${OUTER[i].x}" y2="${OUTER[i].y}" stroke="${p.solved ? players[p.solvedBy].color : 'var(--border)'}" stroke-width="${p.solved ? 1.4 : 0.7}"/>`
+      ).join('');
+    }
+
+    function renderSlot(i) {
+      const wrap = document.getElementById('pentSlots');
+      let slot = document.getElementById(`slot-${i}`);
+      if (!slot) { slot = document.createElement('div'); slot.id = `slot-${i}`; wrap.appendChild(slot); }
+      const p = puzzles[i], pos = OUTER[i];
+      slot.style.left = pos.x + '%'; slot.style.top = pos.y + '%';
+
+      if (!p.solved) {
+        slot.className = 'pent-slot';
+        slot.onclick = null;
+        slot.innerHTML = pentSvg('var(--border)', 'var(--panel)');
+        p.nums.forEach((n, k) => {
+          if (p.zapped.has(n)) return;
+          const b = document.createElement('button');
+          b.className = 'pent-num';
+          b.style.left = INNER[k].x + '%'; b.style.top = INNER[k].y + '%';
+          b.textContent = n;
+          b.onclick = () => tapMini(i, n, b);
+          slot.appendChild(b);
+        });
+      } else {
+        const owner = players[p.solvedBy];
+        const win = stage === 'won' && i === finalSol.idx;
+        slot.className = 'pent-slot solved ' + (stage === 'final' ? 'anim-pulse' : 'anim-pop');
+        const sym = boardOp === 'add' ? '+' : '×';
+        slot.innerHTML = `${pentSvg(owner.color, win ? owner.color : owner.color + '33', 4.5)}
+          <span style="position:relative;font-size:clamp(22px,4vw,32px);font-weight:900;color:${win ? '#0b1020' : 'var(--text)'}">${p.target}</span>
+          <span style="position:relative;font-size:12px;font-family:monospace;font-weight:700;color:${win ? '#0b1020' : 'var(--muted)'}">${win ? `👑 ${finalSol.a}${sym}${finalSol.b}` : p.eq}</span>
+          <span style="position:relative;font-size:12px;font-weight:800;color:${win ? '#0b1020' : 'var(--text)'}">${owner.icon} ${esc(owner.name)}</span>`;
+        slot.onclick = stage === 'final' ? () => tapFinal(i, slot) : null;
+      }
+    }
+
+    function renderAllSlots() {
+      document.getElementById('pentSlots').innerHTML = '';
+      document.getElementById('lasers').innerHTML = '';
+      for (let i = 0; i < 5; i++) renderSlot(i);
+    }
+
+    /* ---------- GAMEPLAY ---------- */
+    function useZap() {
+      const cur = players[turnIdx];
+      if (stage !== 'mini' || cur.zaps <= 0) return;
+      const open = puzzles.map((p, i) => ({ p, i })).filter(x => !x.p.solved && x.p.zapped.size === 0);
+      if (!open.length) return;
+      const pickBox = pick(open);
+      const [a, b] = pickBox.p.eq.split(/\s*[+×]\s*/).map(Number);
+      const keep = new Set([pickBox.p.target, a, b]);
+      pickBox.p.nums.forEach(n => { if (!keep.has(n)) pickBox.p.zapped.add(n); });
+      cur.zaps -= 1;
+      beep(880, 0.15);
+      popBadge(OUTER[pickBox.i].x, OUTER[pickBox.i].y, '⚡ 50/50 ZAP!', cur.color);
+      renderSlot(pickBox.i); renderHud();
+    }
+
+    function tapMini(i, num, btn) {
+      if (stage !== 'mini') return;
+      const p = puzzles[i], cur = players[turnIdx];
+      const s = (performance.now() - turnStart) / 1000;
+      if (num === p.target) {
+        const base = s < 3 ? 150 : s < 6 ? 125 : 100;
+        cur.streak += 1;
+        const pts = base + (cur.streak > 1 ? (cur.streak - 1) * 20 : 0);
+        cur.score += pts; p.solved = true; p.solvedBy = turnIdx;
+        beep(587, 0.1);
+        popBadge(OUTER[i].x, OUTER[i].y, s < 3 ? `⚡ +${pts}` : `+${pts}`, cur.color);
+        if (puzzles.every(x => x.solved)) { stage = 'final'; beep(784, 0.18, 'sine', 0.08); advanceTurn(); renderAllSlots(); }
+        else { advanceTurn(); renderSlot(i); }
+        renderHud();
+      } else {
+        cur.score = Math.max(0, cur.score - 25); cur.streak = 0;
+        beep(185, 0.18, 'triangle');
+        btn.classList.remove('anim-shake'); void btn.offsetWidth; btn.classList.add('anim-shake');
+        if (players.length > 1) advanceTurn(`${cur.name} missed (-25)`);
+        renderHud();
+      }
+    }
+
+    function tapFinal(i, slot) {
+      if (stage !== 'final') return;
+      const cur = players[turnIdx], s = (performance.now() - turnStart) / 1000;
+      if (i === finalSol.idx) {
+        stage = 'won';
+        cur.streak += 1; cur.crowns += 1;
+        const pts = 250 + (s < 4 ? 120 : 60) + cur.streak * 25;
+        cur.score += pts; puzzles[i].solvedBy = turnIdx;
+        const pA = OUTER[finalSol.idxA], pB = OUTER[finalSol.idxB], pT = OUTER[finalSol.idx];
+        document.getElementById('lasers').innerHTML =
+          `<line x1="${pA.x}" y1="${pA.y}" x2="${pT.x}" y2="${pT.y}" stroke="${cur.color}" stroke-width="2.4"/>
+           <line x1="${pB.x}" y1="${pB.y}" x2="${pT.x}" y2="${pT.y}" stroke="${cur.color}" stroke-width="2.4"/>`;
+        popBadge(pT.x, pT.y, `👑 +${pts}!`, cur.color);
+        confettiBurst(pT.x * 6, pT.y * 6);
+        beep(523, 0.1); beep(659, 0.1, 'sine', 0.09); beep(784, 0.25, 'sine', 0.18);
+        if (players.length > 1) turnIdx = (turnIdx + 1) % players.length;
+        renderAllSlots(); renderHud(); rafId = requestAnimationFrame(loop);
+      } else {
+        cur.score = Math.max(0, cur.score - 40); cur.streak = 0;
+        beep(175, 0.2, 'triangle');
+        slot.classList.remove('anim-shake'); void slot.offsetWidth; slot.classList.add('anim-shake');
+        if (players.length > 1) advanceTurn(`${cur.name} missed (-40)`);
+        renderHud();
+      }
+    }
+
+    function newBoard() {
+      stage = 'mini'; notice = '';
+      generateBoard(); renderAllSlots(); resetClock(); renderHud();
+    }
+
+    function nextRound() {
+      if (roundGoal > 0 && roundNum >= roundGoal) {
+        players.forEach(p => { p.score = 0; p.streak = 0; p.crowns = 0; p.zaps = 1; });
+        roundNum = 1;
+      } else {
+        roundNum += 1;
+      }
+      newBoard();
+    }
+
+    function toggleRush() {
+      rushMode = !rushMode;
+      document.getElementById('rushBtn').textContent = rushMode ? '⏱️ Rush: 12s' : '⏱️ Rush: Off';
+      resetClock();
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+    }
+
+    function toggleTheme() {
+      darkTheme = !darkTheme;
+      document.documentElement.setAttribute('data-theme', darkTheme ? 'dark' : 'light');
+      document.getElementById('themeBtnSetup').textContent = darkTheme ? '☀️ Light' : '🌙 Dark';
+      document.getElementById('themeBtnGame').textContent = darkTheme ? '☀️' : '🌙';
+    }
+
+    renderSetup();
+  </script>
+</body>
+</html>
